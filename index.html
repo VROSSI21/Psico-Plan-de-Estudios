@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Malla Curricular Psicología UBA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital@1&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: #f5f7fa;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      font-family: 'Playfair Display', cursive;
+      font-size: 2.5em;
+      margin: 20px 0;
+      color: #2c3e50;
+    }
+
+    .search {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .search input {
+      padding: 10px;
+      width: 60%;
+      max-width: 400px;
+      font-size: 1em;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    .columns {
+      display: flex;
+      overflow-x: auto;
+      padding: 0 20px;
+      gap: 16px;
+    }
+
+    .year-column {
+      flex: 1;
+      min-width: 220px;
+      background-color: #fff;
+      border-radius: 10px;
+      padding: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .year-column h2 {
+      font-family: 'Playfair Display', cursive;
+      font-size: 1.2em;
+      margin-top: 0;
+      text-align: center;
+    }
+
+    .subject {
+      background: white;
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      cursor: pointer;
+      transition: background 0.2s ease;
+      position: relative;
+    }
+
+    .subject.done {
+      background-color: #d4edda;
+      border-left: 6px solid #28a745;
+    }
+
+    .subject.locked {
+      background-color: #f0f0f0;
+      color: #aaa;
+      cursor: not-allowed;
+    }
+
+    .subject.locked::after {
+      content: "🔒";
+      position: absolute;
+      right: 10px;
+      top: 10px;
+    }
+
+    .tooltip {
+      display: none;
+      position: absolute;
+      background: #333;
+      color: #fff;
+      padding: 4px 6px;
+      font-size: 0.8em;
+      border-radius: 4px;
+      top: 100%;
+      left: 0;
+      z-index: 10;
+    }
+
+    .subject.locked:hover .tooltip {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Malla Curricular - Psicología UBA</h1>
+  <div class="search">
+    <input type="text" id="search" placeholder="Buscar materia...">
+  </div>
+  <div class="columns" id="columns">
+    <!-- Columnas por año generadas con JS -->
+  </div>
+
+  <script>
+    const colors = ['#FFDDC1','#C1E1FF','#C1FFD7','#F9C1FF','#FFF7C1','#E5D1FF'];
+    const subjects = [
+      { code: 'CBC01', name: 'Introducción al Pensamiento Científico', year: 1, req: [] },
+      { code: 'CBC02', name: 'Biología', year: 1, req: [] },
+      { code: 'CBC03', name: 'Matemática', year: 1, req: [] },
+      { code: 'CBC06', name: 'Psicología (CBC)', year: 1, req: [] },
+      { code: 'PSI-GRAL', name: 'Psicología General', year: 2, req: ['CBC06'] },
+      { code: 'PSI-HIST', name: 'Historia de la Psicología', year: 2, req: ['CBC06'] },
+      { code: 'PSI-SOC', name: 'Psicología Social', year: 2, req: ['CBC06'] },
+      { code: 'PSI-EXP1', name: 'Exploración y Diagnóstico I', year: 2, req: ['CBC06'] },
+      { code: 'PSI-PSEO', name: 'Psicoanálisis: Freud', year: 3, req: ['PSI-GRAL'] },
+      { code: 'PSI-EXP2', name: 'Exploración y Diagnóstico II', year: 3, req: ['PSI-EXP1'] },
+      { code: 'PSI-NEURO', name: 'Neurofisiología', year: 3, req: ['PSI-GRAL'] },
+      { code: 'PSI-EVOLN', name: 'Evolutiva: Niñez', year: 3, req: ['PSI-GRAL'] },
+      { code: 'PSI-EVOLA', name: 'Evolutiva: Adolescencia', year: 4, req: ['PSI-EVOLN'] },
+      { code: 'PSI-ESTAD', name: 'Estadística', year: 4, req: ['CBC03'] },
+      { code: 'PSI-METOD', name: 'Metodología de la Investigación', year: 4, req: ['PSI-ESTAD'] },
+      { code: 'PSI-GRUP', name: 'Teoría y Técnica de Grupos', year: 4, req: ['PSI-SOC'] },
+      { code: 'PSI-CLINADU', name: 'Clínica Psicológica Adultos', year: 5, req: ['PSI-GRAL', 'PSI-PSEO'] },
+      { code: 'PSI-TRABAJO', name: 'Psicología del Trabajo', year: 5, req: ['PSI-GRAL'] },
+      { code: 'PSI-EDU', name: 'Psicología Educacional', year: 5, req: ['PSI-GRAL'] },
+      { code: 'PSI-PPS', name: 'Práctica Profesional Supervisada', year: 5, req: ['PSI-CLINADU'] },
+    ];
+
+    const done = JSON.parse(localStorage.getItem('psicouba_progress') || '{}');
+
+    function isUnlocked(subj) {
+      return subj.req.every(code => done[code]);
+    }
+
+    function createColumns() {
+      const container = document.getElementById('columns');
+      for (let y = 1; y <= 5; y++) {
+        const column = document.createElement('div');
+        column.className = 'year-column';
+        column.style.backgroundColor = colors[y-1];
+        column.innerHTML = `<h2>${y}º Año</h2>`;
+        subjects.filter(s => s.year === y).forEach(s => {
+          const unlocked = isUnlocked(s);
+          const approved = done[s.code];
+          const div = document.createElement('div');
+          div.className = 'subject';
+          if (approved) div.classList.add('done');
+          else if (!unlocked) div.classList.add('locked');
+          div.textContent = s.name;
+          div.onclick = () => {
+            if (!unlocked || approved) return;
+            done[s.code] = true;
+            localStorage.setItem('psicouba_progress', JSON.stringify(done));
+            render();
+          };
+          if (!approved && !unlocked) {
+            const tip = document.createElement('div');
+            tip.className = 'tooltip';
+            tip.textContent = 'Faltan: ' + s.req.join(', ');
+            div.appendChild(tip);
+          }
+          column.appendChild(div);
+        });
+        container.appendChild(column);
+      }
+    }
+
+    function render() {
+      document.getElementById('columns').innerHTML = '';
+      createColumns();
+    }
+
+    document.getElementById('search').addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.subject').forEach(subj => {
+        subj.style.display = subj.textContent.toLowerCase().includes(q) ? 'block' : 'none';
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
